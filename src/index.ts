@@ -133,16 +133,16 @@ export function apply(ctx: Context, config: Config): void {
     }
   }
 
-  ctx.on('agent/request-error', async ({ agent, failure, signal }, next) => {
-    if (failure.code !== LOOP_CODE) return next()
+  ctx.on('agent/request-finish', async ({ agent, reason, signal }, next) => {
+    if ((reason.kind !== 'error' && reason.kind !== 'aborted') || reason.failure.code !== LOOP_CODE) return next()
     signal.throwIfAborted()
     const st = state(agent)
     if (!st.enabled || !st.pending) return next()
-    const reason = st.pending
+    const cause = st.pending
     st.pending = undefined
-    if (st.recoveries >= s.maxRecoveriesPerTurn) fail(agent, reason)
+    if (st.recoveries >= s.maxRecoveriesPerTurn) fail(agent, cause)
     st.recoveries++
-    agent.session.append('user/message', notice(reason), { surfaceOp: 'append' })
+    agent.session.append('user/message', notice(cause), { surfaceOp: 'append' })
     return { kind: 'retry' }
   }, { prepend: true })
 
